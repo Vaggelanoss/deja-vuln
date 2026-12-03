@@ -1,0 +1,130 @@
+Identifying Recurring Vulnerabilities in GitHub (Topic 8) Evangelos Lempesis 
+
+Introduction
+
+The term "recurring vulnerabilities" stands for code that is often reused by developers 
+(or agents nowadays) from other projects, tutorials (Stack Overflow) and other sources,
+ and that contains vulnerabilities which have been fixed in one project but not in the others.
+
+Akhoundali et al. [2] showed this at scale for a single path traversal pattern in Node.js projects,
+which they selected manually and then searched for across GitHub.
+
+The deja-vuln project, instead of using one known pattern, uses the MoreFixes dataset [1] to identify 
+vulnerable code patterns that recur across different projects. These candidates are then used, in a second 
+step, to search for the same vulnerabilities across GitHub.
+
+---------------------------------------------------------------------------------------------
+
+Dataset
+
+MoreFixes [1] links CVEs to the commits that fixed them and stores, for every fix commit, the changed files with 
+their diffs. I used the latest release (2026-06-20), restored locally as a PostgreSQL database with Docker.
+
+MoreFixes assigns each candidate fix commit a relevance score. Based on a manual review of 712 samples, the authors 
+chose 65 as the minimum score and estimate the remaining noise at about 4%. I follow this recommendation: 
+only fixes with a score of at least 65 are used (56259 fixes in total, all languages).
+
+---------------------------------------------------------------------------------------------
+
+Methodology 
+
+The pipeline consists of 4 scripts that run in order. (wrapper script will be created)
+
+a) extract.py 
+Extracts vulnerable code. Queries all PHP and Python files changed by a fix commit with score ≥ 65, excluding 
+test files (file name containing "test"). When one file fix is linked to several CVEs (one commit fixing multiple CVEs), 
+it is grouped into a single record, so it is not counted multiple times.
+From each diff I take the removed lines (vulnerable code) and the added lines (fixed code). Fix commits often contain changes 
+unrelated to security, which the MoreFixes authors also note. I filter these out:
+
+1)lines that appear identically on both sides after removing whitespace,
+2)comments (lines starting with //, #, /* or *),
+3)lines shorter than 8 characters (e.g. } or else {). The threshold of 8 was chosen so that short but dangerous lines such as "eval($x);" are kept. This is empirical.
+
+b)count_word.py, count_func.py
+The idea is that dangerous functions are removed by developers when they fix vulnerabilities, while safe alternatives are added.
+For every token I count in how many different repositories it appears in removed lines and in how many it appears in added lines, and compute:
+
+ratio = removed / (added + 1)
+Tokens removed in fewer than 5 repositories are ignored, which removes most project-specific variable names. I compare two ways of tokenizing a line:
+
+words: every identifier (including PHP variables such as $_GET),
+calls: only names followed by (, with dots allowed, so that module functions such as pickle.loads stay one token.
+
+c) find_recurring.py
+
+A token is considered dangerous if its ratio is at least 1.5 in either ranking. I keep only removed lines that contain a dangerous token and normalize them, 
+so that the same pattern with different names looks the same:
+
+1) string literals become STR, numbers become NUM,
+2)in PHP, variables become $VAR, except superglobals such as $_GET or $_COOKIE, which are the source of user input and part of the pattern,
+3) in Python, names that are not keywords, not function calls and not module or attribute names become VAR. Import lines are kept as they are.
+
+For example, outfile = tempfile.mktemp() and file = tempfile.mktemp() both become VAR = tempfile.mktemp(). This follows the observation in [2] 
+that library function names are more stable than names chosen by developers.
+
+A normalized pattern is a candidate recurring vulnerability if it appears in at least 2 different projects. To avoid counting forks and mirrors, repositories with the same owner count as one project.
+
+-----------------------------------------------------------------------------------------------------------------------
+
+Results
+
+Total: 24794
+Saved PHP: 11353
+Saved Python: 5132
+Skipped (no vuln lines): 8309
+
+Dangerous functions
+
+The ranking found known dangerous functions on its own, without a hand-made list. The top ones were:
+
+Python: pickle.load, tempfile.mktemp, pickle.loads, eval, os.system, yaml.load
+
+
+PHP: mt_rand, create_function, unserialize, eval
+
+At the bottom of the ranking (functions that are added, not removed) the safe alternatives appear, such as yaml.safe_load, htmlspecialchars and escapeshellarg. 
+So the same measurement finds both the vulnerable functions and their fixes.
+
+Candidate recurring vulnerabilities
+
+After normalization, I kept the patterns that appear in 2 or more different projects (counting projects by owner, so forks and mirrors count once). 
+This gave 33 PHP patterns out of 618, and 39 Python patterns out of 339.
+
+The strongest PHP candidates were:
+
+unserialize($VAR) and its variants (unserialize($VAR[STR]), unserialize(base64_decode($VAR))), found in up to 7 projects. CWE-502 (unsafe deserialization).
+eval() with variables built from data, in 2 projects. CWE-95 (code injection).
+get_magic_quotes_gpc(), in 2 projects. This marks old code that relied on a removed PHP feature, related to CWE-89 (SQL injection).
+
+The strongest Python candidates were:
+
+pickle.loads(VAR) and pickle.load(VAR), in 5 projects each. CWE-502.
+yaml.load(VAR) without a safe loader, in 6 projects. CWE-502.
+eval(VAR), in 6 projects. CWE-95.
+os.system(VAR), in 5 projects. CWE-78 (command injection).
+tempfile.mktemp(), in 5 projects. CWE-377 (insecure temporary file).
+
+The most frequent Python pattern was "import pickle" (14 projects), but an import alone is not a vulnerability; the actual dangerous call is pickle.loads. 
+These patterns are the candidates for the GitHub search in the next step.
+
+-------------------------------------------------------------------------------------
+Limitations
+
+One third of the fixes (8309) only add code, so their vulnerable part is not captured.
+Some normalized patterns are too generic (e.g. "echo STR;") and are removed by hand.
+Counting projects by owner misses the same project under a different owner (e.g. python-imaging/Pillow and python-pillow/Pillow).
+The thresholds (score 65, length 8, 5 repos, ratio 1.5) are empirical. They are all reported so the results can be reproduced.
+
+---------------------------------------------------------------------------------------
+Next steps
+
+The selected patterns will be searched across GitHub using the GitHub code search API, as in [2]. Results will be filtered with Semgrep taint rules. 
+
+----------------------------------------------------------------------------
+
+References
+
+[1] J. Akhoundali, S. R. Nouri, K. Rietveld, O. Gadyatskaya. MoreFixes: A Large-Scale Dataset of CVE Fix Commits Mined through Enhanced Repository Discovery. PROMISE 2024.
+
+[2] J. Akhoundali, H. Hamidi, K. Rietveld, O. Gadyatskaya. Eradicating the Unseen: Detecting, Exploiting, and Remediating a Path Traversal Vulnerability across GitHub. ASIA CCS 2025.
