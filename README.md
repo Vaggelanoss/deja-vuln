@@ -34,13 +34,13 @@ All scripts are run from inside the `src/` folder:
 cd src
 ```
 
-### Stage 1 — find patterns
+### Stage 1: find patterns
 1. `python extract.py`          # DB -> data/fixes_php.jsonl, fixes_python.jsonl
 2. `python count_func.py`       # -> results/_func_ranking_*.csv
 3. `python count_word.py`       # -> results/_word_ranking_*.csv
 4. `python find_recurring.py`   # -> results/recurring_*.csv
 
-### Stage 2 — search GitHub
+### Stage 2: search GitHub
 1. `python git.py`              # 6 queries -> results/github_*.csv
 2. `python filter.py`           # -> results/filtered.csv
 3. `python counting_stars.py`   # -> results/ranked_repos.csv
