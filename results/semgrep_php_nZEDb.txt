@@ -1,0 +1,19 @@
+                   
+                   
+┌─────────────────┐
+│ 2 Code Findings │
+└─────────────────┘
+                                               
+  [36m[22m[24m  nZEDb/www/admin/xxx-edit.php[0m
+   ❯❯❱ [1mdeja-vuln.php-unserialize-user-input[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Untrusted input reaches unserialize (CWE-502)
+                                                       
+           78┆ $xxx['trailers'] = (!empty($xxx['trailers'])) ? unserialize($xxx['trailers']) : '';
+                                              
+  [36m[22m[24m  nZEDb/www/pages/preinfo.php[0m
+   ❯❯❱ [1mdeja-vuln.php-unserialize-user-input[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Untrusted input reaches unserialize (CWE-502)
+                                                       
+          294┆ $reqData = @unserialize($_POST['data']);

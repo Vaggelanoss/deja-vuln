@@ -1,0 +1,12 @@
+                  
+                  
+┌────────────────┐
+│ 1 Code Finding │
+└────────────────┘
+                                                             
+  [36m[22m[24m  disklocation/disklocation/pages/system.php[0m
+   ❯❯❱ [1mdeja-vuln.php-unserialize-user-input[0m
+          [31m[1m[24m❰❰ Blocking ❱❱[0m
+          Untrusted input reaches unserialize (CWE-502)
+                                                       
+          300┆ $array_trayid = unserialize($_POST["array_trayid"]);

@@ -1,0 +1,36 @@
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 282 files tracked by git with 1 Code rule:
+  Scanning 81 files.
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 1 (1 blocking)
+ • Rules run: 1
+ • Targets scanned: 81
+ • Parsed lines: ~100.0%
+ • Scan skipped: 
+   ◦ Files larger than  files 1.0 MB: 3
+   ◦ Files matching .semgrepignore patterns: 24
+ • Scan was limited to files tracked by git
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 1 rule on 81 files: 1 finding.
+                  
+                  
+┌────────────────┐
+│ 1 Code Finding │
+└────────────────┘
+                                       
+    RPi-Jukebox-RFID/htdocs/rss-mp3.php
+   ❯❯❱ deja-vuln.php-unserialize-user-input
+          ❰❰ Blocking ❱❱
+          Untrusted input reaches unserialize (CWE-502)
+                                                       
+           35┆ $filesMp3 = unserialize($_GET['rss']);
+
