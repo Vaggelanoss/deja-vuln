@@ -1,0 +1,13 @@
+rules:
+  - id: php-unserialize-user-input
+    languages: [php]
+    severity: ERROR
+    mode: taint
+    message: Untrusted input reaches unserialize (CWE-502)
+    pattern-sources:
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_COOKIE
+      - pattern: $_REQUEST
+    pattern-sinks:
+      - pattern: unserialize(...)
